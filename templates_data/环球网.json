@@ -1,0 +1,14 @@
+{
+  "name": "环球网",
+  "created": "2026-04-11 20:02:30",
+  "updated": "2026-04-13 22:14:46",
+  "source_url": "https://world.huanqiu.com/article/4R7XcZQSSDa",
+  "xpaths": [
+    "/html/head/title",
+    "/html/body/div[3]/article/textarea[9]/article/section/p[1]",
+    "/html/body/div[3]/article/textarea[9]/article/section/p[2]",
+    "/html/body/div[3]/article/textarea[9]/article/section/p[3]"
+  ],
+  "sample_urls": [],
+  "folder": "中文新闻网站"
+}

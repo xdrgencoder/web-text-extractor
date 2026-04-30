@@ -1,0 +1,12 @@
+{
+  "name": "CNN",
+  "created": "2026-04-11 19:07:09",
+  "updated": "2026-04-13 21:52:22",
+  "source_url": "https://edition.cnn.com/2015/03/30/world/iyw-syria-education-deferred/index.html",
+  "xpaths": [
+    "/html/head/title",
+    "/html/body/div[1]/section[4]/section[1]/section[1]/article/section/main/div[2]/div[1]/p"
+  ],
+  "sample_urls": [],
+  "folder": "英语新闻网站"
+}

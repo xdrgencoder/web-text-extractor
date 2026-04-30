@@ -1,0 +1,12 @@
+{
+  "name": "央视网",
+  "created": "2026-04-11 22:30:53",
+  "updated": "2026-04-13 22:14:35",
+  "source_url": "https://news.cctv.com/2026/04/12/ARTIpLbmAJPfUXlLgb6BPUg2260412.shtml?spm=C94212.P4YnMod9m2uD.ENPMkWvfnaiV.24",
+  "xpaths": [
+    "/html/head/title",
+    "/html/body/div[3]/div[1]/div[2]/div[5]/p"
+  ],
+  "sample_urls": [],
+  "folder": "中文新闻网站"
+}

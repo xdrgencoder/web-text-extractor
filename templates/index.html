@@ -1,0 +1,2095 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <title>Web Text Extractor</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        :root {
+            --bg: #1a1b26;
+            --surface: #24283b;
+            --surface2: #2f3345;
+            --border: #3b3f57;
+            --text: #c0caf5;
+            --text-dim: #565f89;
+            --accent: #7aa2f7;
+            --accent-hover: #89b4fa;
+            --green: #9ece6a;
+            --green-bg: rgba(158, 206, 106, 0.1);
+            --orange: #e0af68;
+            --red: #f7768e;
+            --red-bg: rgba(247, 118, 142, 0.1);
+            --cyan: #7dcfff;
+            --radius: 8px;
+        }
+
+        body {
+            font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* ===== 顶栏 ===== */
+        .header {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            padding: 12px 24px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+        .header h1 {
+            font-size: 18px;
+            font-weight: 600;
+            color: var(--accent);
+        }
+        .header .subtitle {
+            font-size: 13px;
+            color: var(--text-dim);
+        }
+
+        /* ===== 标签导航 ===== */
+        .tabs {
+            display: flex;
+            gap: 0;
+            padding: 0 24px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            font-size: 14px;
+            color: var(--text-dim);
+            border-bottom: 2px solid transparent;
+            transition: all 0.2s;
+            user-select: none;
+        }
+        .tab:hover { color: var(--text); }
+        .tab.active {
+            color: var(--accent);
+            border-bottom-color: var(--accent);
+        }
+
+        /* ===== 主内容 ===== */
+        .main { flex: 1; overflow: hidden; display: flex; flex-direction: column; }
+        .page { display: none; flex: 1; overflow: hidden; flex-direction: column; }
+        .page.active { display: flex; }
+
+        /* ===== 通用组件 ===== */
+        .toolbar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 12px 20px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 7px 16px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--surface2);
+            color: var(--text);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+        .btn:hover { background: var(--border); }
+        .btn-primary {
+            background: var(--accent);
+            color: #1a1b26;
+            border-color: var(--accent);
+            font-weight: 600;
+        }
+        .btn-primary:hover { background: var(--accent-hover); }
+        .btn-danger {
+            border-color: var(--red);
+            color: var(--red);
+        }
+        .btn-danger:hover { background: var(--red-bg); }
+        .btn-success {
+            border-color: var(--green);
+            color: var(--green);
+        }
+        .btn-success:hover { background: var(--green-bg); }
+        .btn-sm { padding: 4px 10px; font-size: 12px; }
+
+        input[type="text"], textarea {
+            padding: 7px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 13px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        input[type="text"]:focus, textarea:focus {
+            border-color: var(--accent);
+        }
+        textarea { resize: vertical; font-family: 'Consolas', 'Courier New', monospace; }
+
+        select {
+            padding: 7px 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 13px;
+            outline: none;
+            cursor: pointer;
+        }
+        select:focus { border-color: var(--accent); }
+
+        /* ===== 页面1：模板管理 ===== */
+        .template-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px;
+        }
+
+        /* 面包屑导航 */
+        .breadcrumb {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 20px;
+            font-size: 13px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg);
+        }
+        .breadcrumb-item {
+            color: var(--text-dim);
+            cursor: pointer;
+            transition: color 0.15s;
+        }
+        .breadcrumb-item:hover { color: var(--primary); }
+        .breadcrumb-item.active { color: var(--text); font-weight: 600; cursor: default; }
+        .breadcrumb-sep { color: var(--text-dim); opacity: 0.4; }
+
+        /* 文件夹网格 */
+        .folder-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+            gap: 24px;
+            padding: 8px;
+        }
+        .folder-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 16px 12px 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: background 0.15s;
+            position: relative;
+        }
+        .folder-item:hover { background: var(--surface2); }
+        .folder-item .f-icon {
+            width: 96px;
+            height: 78px;
+            margin-bottom: 10px;
+            position: relative;
+        }
+        .folder-item .f-icon svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 4px 8px rgba(0,0,0,0.25));
+            transition: transform 0.2s;
+        }
+        .folder-item:hover .f-icon svg { transform: translateY(-4px); }
+        .folder-item .f-name {
+            font-size: 13px;
+            color: var(--text);
+            text-align: center;
+            max-width: 130px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .folder-item .f-count {
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-top: 3px;
+        }
+        .folder-item .f-actions {
+            position: absolute;
+            top: 6px;
+            right: 6px;
+            display: none;
+            gap: 4px;
+        }
+        .folder-item:hover .f-actions { display: flex; }
+        .folder-item .f-actions button {
+            width: 26px; height: 26px;
+            border-radius: 50%;
+            border: none;
+            background: var(--surface);
+            color: var(--text);
+            cursor: pointer;
+            font-size: 11px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.3);
+            transition: all 0.15s;
+        }
+        .folder-item .f-actions button:hover { background: var(--primary); color: #fff; }
+
+        /* 模板网格 */
+        .template-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+            gap: 20px;
+            padding: 8px;
+        }
+        .tpl-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 14px 10px 10px;
+            border-radius: 12px;
+            transition: background 0.15s;
+            position: relative;
+        }
+        .tpl-item:hover { background: var(--surface2); }
+        .tpl-item .t-icon {
+            width: 76px;
+            height: 96px;
+            margin-bottom: 8px;
+            position: relative;
+        }
+        .tpl-item .t-icon svg {
+            width: 100%;
+            height: 100%;
+            filter: drop-shadow(0 3px 6px rgba(0,0,0,0.25));
+            transition: transform 0.2s;
+        }
+        .tpl-item:hover .t-icon svg { transform: translateY(-3px); }
+        .tpl-item .t-name {
+            font-size: 12px;
+            color: var(--text);
+            text-align: center;
+            max-width: 115px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .tpl-item .t-meta {
+            font-size: 10px;
+            color: var(--text-dim);
+            margin-top: 2px;
+        }
+        .tpl-item .t-actions {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            display: none;
+            gap: 4px;
+        }
+        .tpl-item:hover .t-actions { display: flex; }
+        .tpl-item .t-actions button {
+            width: 24px; height: 24px;
+            border-radius: 50%;
+            border: none;
+            background: var(--surface);
+            color: var(--text);
+            cursor: pointer;
+            font-size: 10px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.3);
+            transition: all 0.15s;
+        }
+        .tpl-item .t-actions button:hover { background: var(--primary); color: #fff; }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-dim);
+        }
+        .empty-state .icon { font-size: 48px; margin-bottom: 12px; }
+        .empty-state p { font-size: 14px; }
+
+        /* ===== 页面2：XPath 选择器 ===== */
+        .selector-layout {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+        .selector-sidebar {
+            width: 320px;
+            min-width: 320px;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border);
+            background: var(--surface);
+        }
+        .selector-sidebar .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+        .selector-sidebar .field { margin-bottom: 14px; }
+        .selector-sidebar label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-dim);
+            margin-bottom: 4px;
+        }
+        .selector-sidebar input,
+        .selector-sidebar select { width: 100%; }
+
+        .search-bar {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 10px 16px;
+            border-bottom: 1px solid var(--border);
+            background: var(--bg-secondary);
+        }
+        .search-bar svg { color: var(--text-dim); flex-shrink: 0; }
+        .search-bar input {
+            flex: 1;
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            padding: 6px 10px;
+            font-size: 13px;
+            color: var(--text);
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .search-bar input:focus {
+            border-color: var(--accent);
+        }
+        .search-bar input::placeholder { color: var(--text-dim); }
+        .node-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+        .node-item {
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
+            padding: 10px 14px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            margin-bottom: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+        .node-item:hover { background: var(--surface2); }
+        .node-item.selected {
+            background: var(--green-bg);
+            border-color: var(--green);
+        }
+        .node-item input[type="checkbox"] {
+            margin-top: 3px;
+            accent-color: var(--green);
+            width: 16px;
+            height: 16px;
+            cursor: pointer;
+        }
+        .node-item .content { flex: 1; overflow: hidden; }
+        .node-item .text-preview {
+            font-size: 13px;
+            line-height: 1.5;
+            color: var(--text);
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+        .node-item .xpath-label {
+            font-size: 11px;
+            color: var(--accent);
+            font-family: 'Consolas', monospace;
+            margin-top: 4px;
+            word-break: break-all;
+        }
+        .node-item .tag-badge {
+            font-size: 11px;
+            padding: 1px 6px;
+            border-radius: 4px;
+            background: var(--surface2);
+            color: var(--orange);
+            font-family: 'Consolas', monospace;
+            margin-top: 4px;
+            display: inline-block;
+        }
+
+        .selector-footer {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 16px;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+        }
+        .selector-footer .selected-count {
+            font-size: 13px;
+            color: var(--green);
+        }
+
+        /* ===== 页面3：批量提取 ===== */
+        .extract-layout {
+            flex: 1;
+            display: flex;
+            overflow: hidden;
+        }
+        .extract-sidebar {
+            width: 380px;
+            min-width: 380px;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border);
+            background: var(--surface);
+        }
+        .extract-sidebar .sidebar-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px;
+        }
+        .extract-sidebar .field { margin-bottom: 14px; }
+        .extract-sidebar label {
+            display: block;
+            font-size: 12px;
+            color: var(--text-dim);
+            margin-bottom: 4px;
+        }
+        .extract-sidebar select,
+        .extract-sidebar textarea { width: 100%; }
+        .extract-sidebar textarea {
+            height: 160px;
+            font-family: 'Consolas', monospace;
+            font-size: 12px;
+        }
+        .extract-sidebar .hint {
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-top: 3px;
+        }
+
+        .result-panel {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            padding: 10px 20px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+        .result-header .stats {
+            font-size: 12px;
+            color: var(--text-dim);
+        }
+        .result-content {
+            flex: 1;
+            overflow-y: auto;
+            padding: 16px 20px;
+        }
+        .result-url-block {
+            margin-bottom: 20px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+        .result-url-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 14px;
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+        }
+        .result-url-header .url-text {
+            font-size: 12px;
+            color: var(--cyan);
+            word-break: break-all;
+            font-family: 'Consolas', monospace;
+        }
+        .result-url-header .count {
+            font-size: 11px;
+            color: var(--text-dim);
+            margin-left: auto;
+        }
+        .result-text-item {
+            padding: 12px 16px;
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+            line-height: 1.7;
+        }
+        .result-text-item:last-child { border-bottom: none; }
+        .result-text-item .xpath-ref {
+            font-size: 11px;
+            color: var(--text-dim);
+            font-family: 'Consolas', monospace;
+            margin-bottom: 6px;
+        }
+
+        /* ===== 模态框 ===== */
+        .modal-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            padding-bottom: 60px;          /* 留出底部导航栏空间 */
+            background: rgba(0,0,0,0.6);
+            z-index: 1000;
+            align-items: flex-start;       /* 改为顶部对齐，滚动内容 */
+            justify-content: center;
+            overflow-y: auto;             /* 内容过多时可滚动 */
+        }
+        .modal-overlay.show { display: flex; }
+        .modal {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            width: 420px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+        .modal-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border);
+        }
+        .modal-header h3 { font-size: 16px; }
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-dim);
+            font-size: 20px;
+            cursor: pointer;
+        }
+        .modal-close:hover { color: var(--text); }
+        .modal-body { padding: 20px; }
+        .modal-body .field { margin-bottom: 14px; }
+        .modal-body label {
+            display: block;
+            font-size: 13px;
+            margin-bottom: 4px;
+            color: var(--text);
+        }
+        .modal-body input { width: 100%; }
+        .modal-footer {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            padding: 14px 20px;
+            border-top: 1px solid var(--border);
+        }
+
+        /* ===== Toast ===== */
+        .toast-container {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            z-index: 2000;
+        }
+        .toast {
+            padding: 10px 18px;
+            border-radius: var(--radius);
+            margin-bottom: 8px;
+            font-size: 13px;
+            animation: slideIn 0.3s ease;
+            max-width: 360px;
+        }
+        .toast.success { background: var(--green); color: #1a1b26; }
+        .toast.error { background: var(--red); color: #fff; }
+        .toast.info { background: var(--cyan); color: #1a1b26; }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        /* ===== 加载 ===== */
+        .loading {
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            color: var(--text-dim);
+            font-size: 13px;
+        }
+        .spinner {
+            width: 16px; height: 16px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ===== XPath 规则展示 ===== */
+        .xpath-rules-list {
+            padding: 16px;
+            font-size: 12px;
+        }
+        .xpath-rule-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 10px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 4px;
+            margin-bottom: 4px;
+            font-family: 'Consolas', monospace;
+            color: var(--cyan);
+            word-break: break-all;
+        }
+        .xpath-rule-item .idx {
+            color: var(--text-dim);
+            min-width: 20px;
+        }
+        .xpath-rule-item .remove-btn {
+            margin-left: auto;
+            cursor: pointer;
+            color: var(--text-dim);
+        }
+        .xpath-rule-item .remove-btn:hover { color: var(--red); }
+
+        /* 滚动条 */
+        .node-group {
+            margin-bottom: 8px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            overflow: hidden;
+        }
+        .node-group-header {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 14px;
+            background: var(--surface);
+            cursor: pointer;
+            user-select: none;
+            transition: background 0.15s;
+        }
+        .node-group-header:hover { background: var(--surface2); }
+        .node-group-header .arrow {
+            font-size: 10px;
+            color: var(--text-dim);
+            transition: transform 0.2s;
+            width: 14px;
+            text-align: center;
+        }
+        .node-group-header .arrow.expanded { transform: rotate(90deg); }
+        .node-group-header .group-label {
+            font-size: 12px;
+            color: var(--orange);
+            font-family: 'Consolas', monospace;
+            flex: 1;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        .node-group-header .group-count {
+            font-size: 11px;
+            color: var(--text-dim);
+            white-space: nowrap;
+        }
+        .node-group-header .group-check {
+            accent-color: var(--green);
+            width: 15px;
+            height: 15px;
+            cursor: pointer;
+        }
+        .node-group-body {
+            padding: 6px 10px 6px 28px;
+            display: none;
+        }
+        .node-group-body.expanded { display: block; }
+        .node-group-body .node-item {
+            border: 1px solid transparent;
+            background: transparent;
+            margin-bottom: 4px;
+            padding: 6px 10px;
+        }
+        .node-group-body .node-item:hover { background: var(--surface2); }
+        .node-group-body .node-item.selected {
+            background: var(--green-bg);
+            border-color: rgba(158, 206, 106, 0.3);
+        }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg); }
+        ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--text-dim); }
+    
+
+/* ===== 全局拖拽覆盖层 ===== */
+.drag-overlay {
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(26, 27, 38, 0.92);
+    backdrop-filter: blur(6px);
+    z-index: 9999;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    pointer-events: none;   /* 不拦截页面交互，只在 dragover 时显示 */
+}
+.drag-overlay-inner {
+    text-align: center;
+    padding: 60px 80px;
+    border: 3px dashed var(--accent);
+    border-radius: 24px;
+    background: rgba(122, 162, 247, 0.06);
+}
+.drag-icon {
+    font-size: 72px;
+    margin-bottom: 16px;
+    animation: dragBounce 0.6s ease infinite alternate;
+}
+.drag-text {
+    font-size: 22px;
+    font-weight: 600;
+    color: var(--accent);
+    margin-bottom: 8px;
+}
+.drag-hint {
+    font-size: 14px;
+    color: var(--text-dim);
+}
+@keyframes dragBounce {
+    from { transform: translateY(0); }
+    to { transform: translateY(-8px); }
+}
+
+</style>
+</head>
+<body>
+
+<!-- 顶栏 -->
+<div class="header">
+    <h1>🔍 Web Text Extractor</h1>
+    <span class="subtitle">可视化 XPath 文本提取工具</span>
+</div>
+
+<!-- 标签导航 -->
+<!-- 全局拖拽上传覆盖层 -->
+<div id="globalDragOverlay" class="drag-overlay" style="display:none;">
+    <div class="drag-overlay-inner">
+        <div class="drag-icon">📂</div>
+        <p class="drag-text">放开以上传文件</p>
+        <p class="drag-hint">识别 URL 列表文件并导入</p>
+    </div>
+</div>
+
+<div class="tabs">
+    <div class="tab active" data-page="templates">📋 模板管理</div>
+    <div class="tab" data-page="selector">🎯 XPath 选择器</div>
+    <div class="tab" data-page="extract">⚡ 批量提取</div>
+</div>
+
+<!-- 主内容 -->
+<div class="main">
+
+    <!-- ========== 页面1：模板管理 ========== -->
+    <div class="page active" id="page-templates">
+        <div class="toolbar">
+            <button class="btn btn-primary" onclick="showCreateTemplateModal()">＋ 新建模板</button>
+            <button class="btn" onclick="showCreateFolderModal()">📁 新建文件夹</button>
+            <button class="btn" onclick="loadTemplates()">🔄 刷新</button>
+        </div>
+        <div id="breadcrumb" style="display:none"></div>
+        <div class="template-list" id="templateList">
+            <div class="empty-state" id="emptyTemplates">
+                <div class="icon">📄</div>
+                <p>还没有模板，点击「新建模板」开始</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 页面2：XPath 选择器 ========== -->
+    <div class="page" id="page-selector">
+        <div class="selector-layout">
+            <!-- 左侧面板 -->
+            <div class="selector-sidebar">
+                <div class="sidebar-content">
+                    <div class="field">
+                        <label>选择模板</label>
+                        <select id="selTemplate" onchange="onTemplateSelect()">
+                            <option value="">-- 请选择 --</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>输入网页 URL</label>
+                        <input type="text" id="selUrl" placeholder="https://example.com/news/...">
+                    </div>
+                    <button class="btn btn-primary" style="width:100%;margin-bottom:16px;" onclick="fetchAndShowNodes()">
+                        🌐 抓取网页
+                    </button>
+                    <div id="selInfo" style="display:none;">
+                        <div style="font-size:12px;color:var(--text-dim);margin-bottom:8px;">
+                            标题：<span id="selTitle" style="color:var(--text)"></span>
+                        </div>
+                        <div style="font-size:12px;color:var(--text-dim);">
+                            节点数：<span id="selNodeCount" style="color:var(--accent)"></span>
+                            &nbsp;<span id="renderModeBadge" style="display:none;padding:1px 7px;border-radius:10px;font-size:11px;font-weight:600;"></span>
+                        </div>
+                    </div>
+                    <!-- 已保存的 XPath 规则 -->
+                    <div id="savedXpathsSection" style="display:none;margin-top:16px;">
+                        <div style="font-size:13px;color:var(--orange);margin-bottom:8px;font-weight:600;">
+                            已保存的 XPath 规则
+                        </div>
+                        <div class="xpath-rules-list" id="savedXpathsList"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧节点列表 -->
+            <div style="display:flex;flex-direction:column;height:100%;">
+                <div class="search-bar">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input type="text" id="nodeSearchInput" placeholder="搜索文本内容或 XPath..." oninput="filterNodes()">
+                    <span id="searchResultCount" style="font-size:12px;color:var(--text-dim);white-space:nowrap;"></span>
+                </div>
+                <div class="node-list" id="nodeList">
+                    <div class="empty-state">
+                        <div class="icon">🎯</div>
+                        <p>选择模板 → 输入 URL → 点击「抓取网页」</p>
+                        <p style="margin-top:8px;">勾选需要的文本节点，保存到模板</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="selector-footer">
+            <span class="selected-count" id="selectedCount">已选择 0 个节点</span>
+            <div style="margin-left:auto;display:flex;gap:8px;">
+                <button class="btn" onclick="toggleSelectAll()">全选 / 取消</button>
+                <button class="btn btn-success" onclick="saveSelectedXpaths()">💾 保存到模板</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========== 页面3：批量提取 ========== -->
+    <div class="page" id="page-extract">
+        <div class="extract-layout">
+            <!-- 左侧 -->
+            <div class="extract-sidebar">
+                <div class="sidebar-content">
+                    <div class="field">
+                        <label>选择模板</label>
+                        <select id="extTemplate" onchange="onExtTemplateChange()">
+                            <option value="">-- 请选择 --</option>
+                        </select>
+                    </div>
+                    <div id="extXpathsPreview" style="display:none;margin-bottom:14px;">
+                        <label style="font-size:12px;color:var(--text-dim);">模板 XPath 规则</label>
+                        <div class="xpath-rules-list" id="extXpathsList" style="padding:8px 0;"></div>
+                    </div>
+                    <div class="field">
+                        <label>输入 URL（每行一个，支持批量）</label>
+                        <textarea id="extUrls" placeholder="https://example.com/article1&#10;https://example.com/article2&#10;https://example.com/article3"></textarea>
+                        <div style="display:flex;gap:8px;align-items:center;margin-top:6px;">
+                            <div class="hint" style="margin:0;">每行一个 URL</div>
+                            <button class="btn" style="padding:3px 10px;font-size:12px;margin-left:auto;" onclick="document.getElementById('fileUrlImport').click()">
+                                📄 从文件导入
+                            </button>
+                            <input type="file" id="fileUrlImport" accept=".txt,.docx,.doc,.csv,.xlsx" style="display:none;" onchange="importUrlsFromFile(this)">
+                        </div>
+                    </div>
+                    <button class="btn btn-primary" style="width:100%;" onclick="runExtract()">
+                        ⚡ 开始提取
+                    </button>
+                    <button class="btn btn-success" id="btnDownload" style="width:100%;margin-top:8px;display:none;" onclick="downloadResult()">
+                        📥 下载 txt 文件
+                    </button>
+                </div>
+            </div>
+
+            <!-- 右侧结果 -->
+            <div class="result-panel">
+                <div class="result-header" id="resultHeader" style="display:none;">
+                    <span class="stats" id="resultStats"></span>
+                </div>
+                <div class="result-content" id="resultContent">
+                    <div class="empty-state">
+                        <div class="icon">⚡</div>
+                        <p>选择模板 → 输入 URL → 点击「开始提取」</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+
+</div>
+
+<!-- ========== 新建模板模态框 ========== -->
+<div class="modal-overlay" id="modalCreateTemplate">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>新建模板</h3>
+            <button class="modal-close" onclick="closeModal('modalCreateTemplate')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label>模板名称</label>
+                <input type="text" id="newTemplateName" placeholder="例如：BBC News">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('modalCreateTemplate')">取消</button>
+            <button class="btn btn-primary" onclick="createTemplate()">创建</button>
+        </div>
+    </div>
+</div>
+
+<!-- ========== 新建/重命名文件夹模态框 ========== -->
+<div class="modal-overlay" id="modalFolder">
+    <div class="modal">
+        <div class="modal-header">
+            <h3 id="modalFolderTitle">新建文件夹</h3>
+            <button class="modal-close" onclick="closeModal('modalFolder')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label>文件夹名称</label>
+                <input type="text" id="folderNameInput" placeholder="例如：英文新闻">
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('modalFolder')">取消</button>
+            <button class="btn btn-primary" id="modalFolderBtn" onclick="confirmFolderAction()">确定</button>
+        </div>
+    </div>
+</div>
+
+<!-- ========== 查看文件夹内容模态框 ========== -->
+<div class="modal-overlay" id="modalFolderView">
+    <div class="modal" style="max-width:640px">
+        <div class="modal-header">
+            <h3 id="folderViewTitle">📂 文件夹</h3>
+            <button class="modal-close" onclick="closeModal('modalFolderView')">&times;</button>
+        </div>
+        <div class="modal-body" id="folderContentList" style="min-height:200px">
+        </div>
+    </div>
+</div>
+
+<!-- ========== 移动模板到文件夹模态框 ========== -->
+<div class="modal-overlay" id="modalMoveTemplate">
+    <div class="modal">
+        <div class="modal-header">
+            <h3>移动到文件夹</h3>
+            <button class="modal-close" onclick="closeModal('modalMoveTemplate')">&times;</button>
+        </div>
+        <div class="modal-body">
+            <div class="field">
+                <label>选择文件夹</label>
+                <select id="moveFolderSelect" style="width:100%;padding:8px;background:var(--bg);border:1px solid var(--border);border-radius:var(--radius);color:var(--text);font-size:13px;">
+                    <option value="">未分类</option>
+                </select>
+            </div>
+        </div>
+        <div class="modal-footer">
+            <button class="btn" onclick="closeModal('modalMoveTemplate')">取消</button>
+            <button class="btn btn-primary" id="confirmMoveBtn">移动</button>
+        </div>
+    </div>
+</div>
+
+<!-- Toast 容器 -->
+<div class="toast-container" id="toastContainer"></div>
+
+<script>
+// ============================================================
+// 全局状态
+// ============================================================
+let templates = [];
+let folders = [];
+let currentNodes = [];  // 当前抓取的节点列表
+let lastOutputFile = '';
+let folderAction = null; // 'create' or 'rename'
+let renameTarget = '';   // 重命名时的原始文件夹名
+let moveTargetName = ''; // 移动模板时的模板名
+
+
+
+// ============================================================
+// 标签页切换
+// ============================================================
+document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById('page-' + tab.dataset.page).classList.add('active');
+        // 切换时刷新模板下拉
+        if (tab.dataset.page === 'selector' || tab.dataset.page === 'extract') {
+            refreshTemplateSelects();
+        }
+    });
+});
+
+// ============================================================
+// Toast 提示
+// ============================================================
+function showToast(msg, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    toast.textContent = msg;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+}
+
+// ============================================================
+// 模态框
+// ============================================================
+// 模态框管理：点击背景关闭 + 回车确认
+// ============================================================
+
+let activeModalId = null;  // 当前打开的模态框 ID
+
+function showModal(id) {
+    // 关闭上一个（如果存在）
+    if (activeModalId && activeModalId !== id) {
+        closeModal(activeModalId);
+    }
+    const modal = document.getElementById(id);
+    modal.classList.add('show');
+    activeModalId = id;
+
+    // 聚焦第一个 input
+    const firstInput = modal.querySelector('input, textarea, select');
+    if (firstInput) setTimeout(() => firstInput.focus(), 50);
+
+    // 绑定背景点击关闭
+    modal.addEventListener('click', handleModalBackdropClick);
+}
+
+function closeModal(id) {
+    const modal = document.getElementById(id);
+    if (!modal) return;
+    modal.classList.remove('show');
+    modal.removeEventListener('click', handleModalBackdropClick);
+    if (activeModalId === id) activeModalId = null;
+}
+
+// 点击模态框背景（不是弹窗本身）关闭
+function handleModalBackdropClick(e) {
+    // e.currentTarget = modal-overlay, e.target = 点击的元素
+    if (e.target === e.currentTarget) {
+        closeModal(activeModalId);
+    }
+}
+
+// 全局回车键监听：当前有打开的模态框时，回车触发确认
+document.addEventListener('keydown', function(e) {
+    if (e.key !== 'Enter') return;
+    if (!activeModalId) return;
+
+    const modal = document.getElementById(activeModalId);
+    if (!modal) return;
+
+    // 忽略在 textarea 多行输入时的回车（允许换行）
+    if (e.target.tagName === 'TEXTAREA') return;
+
+    // 忽略正在 select 上的回车
+    if (e.target.tagName === 'SELECT') return;
+
+    // 忽略正在按 Shift+Enter 的情况
+    if (e.shiftKey) return;
+
+    // 找到模态框内的确认按钮并触发点击
+    const confirmBtn = modal.querySelector('.btn-primary');
+    if (confirmBtn) {
+        e.preventDefault();
+        confirmBtn.click();
+    }
+});
+
+function showCreateTemplateModal() {
+    document.getElementById('newTemplateName').value = '';
+    showModal('modalCreateTemplate');
+}
+
+// ============================================================
+// 模板管理 API
+// ============================================================
+async function loadTemplates() {
+    try {
+        const resp = await fetch('/api/templates');
+        const data = await resp.json();
+        templates = data.templates || [];
+        folders = data.folders || [];
+        renderTemplateList();
+    } catch (e) {
+        showToast('加载模板失败: ' + e.message, 'error');
+    }
+}
+
+function esc(str) {
+    const d = document.createElement('div');
+    d.textContent = str || '';
+    return d.innerHTML;
+}
+
+function renderTemplateList() {
+    const list = document.getElementById('templateList');
+    const empty = document.getElementById('emptyTemplates');
+
+    if (templates.length === 0 && folders.length === 0) {
+        list.innerHTML = '';
+        list.appendChild(empty);
+        empty.style.display = '';
+        return;
+    }
+    empty.style.display = 'none';
+
+    // 按文件夹分组
+    const grouped = {};
+    folders.forEach(f => grouped[f.name] = []);
+    const unclassified = [];
+    templates.forEach(t => {
+        const f = t.folder || '';
+        if (f && grouped[f]) grouped[f].push(t);
+        else unclassified.push(t);
+    });
+
+    let html = '';
+
+    // 文件夹
+    if (folders.length > 0) {
+        html += '<div style="padding:8px 16px;font-size:12px;color:var(--text-dim);">📁 文件夹</div>';
+        html += '<div class="folder-grid">';
+        folders.forEach(folder => {
+            const count = (grouped[folder.name] || []).length;
+            html += `
+            <div class="folder-item" data-folder-name="${esc(folder.name)}">
+                <div class="f-actions">
+                    <button title="重命名" data-rename-folder="${esc(folder.name)}">✏️</button>
+                    <button title="删除" data-delete-folder="${esc(folder.name)}">🗑️</button>
+                </div>
+                <div class="f-icon">
+                    <svg viewBox="0 0 96 78" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M2 14C2 7.373 7.373 2 14 2H34L42 14H82C88.627 14 94 19.373 94 26V64C94 70.627 88.627 76 82 76H14C7.373 76 2 70.627 2 64V14Z" fill="#e0af68" stroke="#c49a4a" stroke-width="2"/>
+                        <path d="M2 22H94V64C94 70.627 88.627 76 82 76H14C7.373 76 2 70.627 2 64V22Z" fill="#edc98e"/>
+                    </svg>
+                </div>
+                <div class="f-name">${esc(folder.name)}</div>
+                <div class="f-count">${count} 个模板</div>
+            </div>`;
+        });
+        html += '</div>';
+    }
+
+    // 未分类模板
+    if (unclassified.length > 0) {
+        html += '<div style="padding:8px 16px;font-size:12px;color:var(--text-dim);margin-top:12px;">📋 未分类模板</div>';
+        html += '<div class="template-grid">';
+        unclassified.forEach(t => {
+            const idx = templates.indexOf(t);
+            html += `
+            <div class="tpl-item" data-action="use" data-idx="${idx}">
+                <div class="t-actions">
+                    <button title="移动" data-move-tpl="${esc(t.name)}">📁</button>
+                    <button title="删除" data-delete-tpl="${esc(t.name)}">🗑️</button>
+                </div>
+                <div class="t-icon">
+                    <svg viewBox="0 0 76 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M4 12C4 7.582 7.582 4 12 4H52L72 24V84C72 88.418 68.418 92 64 92H12C7.582 92 4 88.418 4 84V12Z" fill="#565f89" stroke="#414868" stroke-width="2"/>
+                        <path d="M52 4L72 24H60C55.582 24 52 20.418 52 16V4Z" fill="#414868"/>
+                        <line x1="16" y1="40" x2="60" y2="40" stroke="#7982a9" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="16" y1="50" x2="52" y2="50" stroke="#7982a9" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="16" y1="60" x2="44" y2="60" stroke="#7982a9" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="t-name">${esc(t.name)}</div>
+                <div class="t-meta">${t.xpath_count || 0} 条规则</div>
+            </div>`;
+        });
+        html += '</div>';
+    }
+
+    // 事件委托绑定
+    list.innerHTML = html;
+
+    // 文件夹点击
+    list.querySelectorAll('.folder-item').forEach(el => {
+        el.addEventListener('click', (e) => {
+            if (e.target.closest('.f-actions')) return; // 操作按钮不触发打开
+            openFolderModal(el.dataset.folderName);
+        });
+        el.querySelector('[data-rename-folder]')?.addEventListener('click', () => {
+            showRenameFolderModal(el.dataset.folderName);
+        });
+        el.querySelector('[data-delete-folder]')?.addEventListener('click', () => {
+            deleteFolder(el.dataset.folderName);
+        });
+    });
+
+    // 模板点击
+    list.querySelectorAll('.tpl-item[data-action="use"]').forEach(el => {
+        el.addEventListener('click', (e) => {
+            if (e.target.closest('.t-actions')) return;
+            const t = templates[parseInt(el.dataset.idx)];
+            useTemplateInSelector(t.name);
+        });
+        // 从 button 上读取模板名
+        const moveBtn = el.querySelector('[data-move-tpl]');
+        const deleteBtn = el.querySelector('[data-delete-tpl]');
+        moveBtn?.addEventListener('click', () => {
+            showMoveModal(moveBtn.dataset.moveTpl);
+        });
+        deleteBtn?.addEventListener('click', () => {
+            deleteTemplate(deleteBtn.dataset.deleteTpl);
+        });
+    });
+}
+
+// ===== 打开文件夹弹窗 =====
+
+function openFolderModal(folderName) {
+    const folderTemplates = templates.filter(t => t.folder === folderName);
+    const folderData = folders.find(f => f.name === folderName);
+    const container = document.getElementById('folderContentList');
+
+    if (folderTemplates.length === 0) {
+        container.innerHTML = '<div class="empty-state"><div class="icon">📄</div><p>这个文件夹是空的</p></div>';
+    } else {
+        container.innerHTML = '<div class="template-grid">' + folderTemplates.map(t => `
+            <div class="tpl-item" data-tpl-name="${esc(t.name)}">
+                <div class="t-actions">
+                    <button title="使用" data-fv-use="${esc(t.name)}">✅</button>
+                    <button title="移动" data-fv-move="${esc(t.name)}">📁</button>
+                    <button title="删除" data-fv-del="${esc(t.name)}">🗑️</button>
+                </div>
+                <div class="t-icon">
+                    <svg viewBox="0 0 76 96" fill="none" xmlns="http://www.w3.org/2000/svg">
+                        <path d="M4 12C4 7.582 7.582 4 12 4H52L72 24V84C72 88.418 68.418 92 64 92H12C7.582 92 4 88.418 4 84V12Z" fill="#565f89" stroke="#414868" stroke-width="2"/>
+                        <path d="M52 4L72 24H60C55.582 24 52 20.418 52 16V4Z" fill="#414868"/>
+                        <line x1="16" y1="40" x2="60" y2="40" stroke="#7982a9" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="16" y1="50" x2="52" y2="50" stroke="#7982a9" stroke-width="2" stroke-linecap="round"/>
+                        <line x1="16" y1="60" x2="44" y2="60" stroke="#7982a9" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
+                </div>
+                <div class="t-name">${esc(t.name)}</div>
+                <div class="t-meta">${t.xpath_count || 0} 条规则</div>
+            </div>
+        `).join('') + '</div>';
+
+        // 事件委托绑定
+        container.querySelectorAll('.tpl-item').forEach(el => {
+            el.querySelector('[data-fv-use]')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                useTemplateInSelector(el.dataset.tplName);
+                closeModal('modalFolderView');
+            });
+            el.querySelector('[data-fv-move]')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                showMoveModal(el.dataset.tplName);
+            });
+            el.querySelector('[data-fv-del]')?.addEventListener('click', (e) => {
+                e.stopPropagation();
+                deleteTemplate(el.dataset.tplName);
+                openFolderModal(folderName);
+            });
+        });
+    }
+
+    document.getElementById('folderViewTitle').textContent = folderName;
+    showModal('modalFolderView');
+}
+
+// ===== 文件夹操作 =====
+
+function showCreateFolderModal() {
+    folderAction = 'create';
+    renameTarget = '';
+    document.getElementById('modalFolderTitle').textContent = '新建文件夹';
+    document.getElementById('folderNameInput').value = '';
+    showModal('modalFolder');
+    document.getElementById('folderNameInput').focus();
+}
+
+function showRenameFolderModal(name) {
+    folderAction = 'rename';
+    renameTarget = name;
+    document.getElementById('modalFolderTitle').textContent = '重命名文件夹';
+    document.getElementById('folderNameInput').value = name;
+    showModal('modalFolder');
+    document.getElementById('folderNameInput').focus();
+}
+
+async function confirmFolderAction() {
+    const name = document.getElementById('folderNameInput').value.trim();
+    if (!name) { showToast('请输入名称', 'error'); return; }
+
+    try {
+        if (folderAction === 'create') {
+            const resp = await fetch('/api/folders', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ name })
+            });
+            const data = await resp.json();
+            if (!resp.ok) { showToast(data.error, 'error'); return; }
+            showToast('文件夹创建成功', 'success');
+        } else if (folderAction === 'rename') {
+            const resp = await fetch(`/api/folders/${encodeURIComponent(renameTarget)}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ new_name: name })
+            });
+            const data = await resp.json();
+            if (!resp.ok) { showToast(data.error, 'error'); return; }
+            showToast('文件夹已重命名', 'success');
+        }
+        closeModal('modalFolder');
+        loadTemplates();
+    } catch (e) {
+        showToast('操作失败: ' + e.message, 'error');
+    }
+}
+
+async function deleteFolder(name) {
+    if (!confirm(`确定删除文件夹「${name}」？里面的模板会变为未分类。`)) return;
+    try {
+        const resp = await fetch(`/api/folders/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        const data = await resp.json();
+        if (!resp.ok) { showToast(data.error, 'error'); return; }
+        showToast('文件夹已删除', 'success');
+        loadTemplates();
+    } catch (e) {
+        showToast('删除失败: ' + e.message, 'error');
+    }
+}
+
+// ===== 移动模板到文件夹 =====
+
+function showMoveModal(templateName) {
+    moveTargetName = templateName;
+    const select = document.getElementById('moveFolderSelect');
+    const current = templates.find(t => t.name === templateName);
+    select.innerHTML = '<option value="">未分类</option>' +
+        folders.map(f => `<option value="${esc(f.name)}" ${current && current.folder === f.name ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+    document.getElementById('confirmMoveBtn').onclick = confirmMove;
+    showModal('modalMoveTemplate');
+}
+
+async function confirmMove() {
+    const folder = document.getElementById('moveFolderSelect').value;
+    try {
+        const resp = await fetch(`/api/templates/${encodeURIComponent(moveTargetName)}/move`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ folder })
+        });
+        const data = await resp.json();
+        if (!resp.ok) { showToast(data.error, 'error'); return; }
+        showToast('模板已移动', 'success');
+        closeModal('modalMoveTemplate');
+        loadTemplates();
+    } catch (e) {
+        showToast('移动失败: ' + e.message, 'error');
+    }
+}
+
+async function createTemplate() {
+    const name = document.getElementById('newTemplateName').value.trim();
+    if (!name) { showToast('请输入模板名称', 'error'); return; }
+    if (name.length > 30) { showToast('模板名称不能超过30个字符', 'error'); return; }
+    // 禁止输入 URL 作为模板名
+    if (/^https?:\/\//i.test(name)) { showToast('请输入模板名称，不要输入 URL', 'error'); return; }
+
+    try {
+        const resp = await fetch('/api/templates', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ name })
+        });
+        const data = await resp.json();
+        if (!resp.ok) { showToast(data.error, 'error'); return; }
+        showToast('模板创建成功！', 'success');
+        closeModal('modalCreateTemplate');
+        loadTemplates();
+    } catch (e) {
+        showToast('创建失败: ' + e.message, 'error');
+    }
+}
+
+async function deleteTemplate(name) {
+    if (!confirm(`确定删除模板「${name}」？`)) return;
+    try {
+        const resp = await fetch(`/api/templates/${encodeURIComponent(name)}`, { method: 'DELETE' });
+        const data = await resp.json();
+        if (!resp.ok) { showToast(data.error, 'error'); return; }
+        showToast('模板已删除', 'success');
+        loadTemplates();
+    } catch (e) {
+        showToast('删除失败: ' + e.message, 'error');
+    }
+}
+
+function useTemplateInSelector(name) {
+    // 切换到选择器标签页并选中该模板
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelector('[data-page="selector"]').classList.add('active');
+    document.getElementById('page-selector').classList.add('active');
+    // 先等下拉框刷新完成，再设置选中值
+    refreshTemplateSelects(() => {
+        document.getElementById('selTemplate').value = name;
+        onTemplateSelect();
+    });
+}
+
+// ============================================================
+// 刷新模板下拉框
+// ============================================================
+function refreshTemplateSelects(callback) {
+    loadTemplates().then(() => {
+        const selOpts = '<option value="">-- 请选择 --</option>' +
+            templates.map(t => `<option value="${esc(t.name)}">${esc(t.name)}</option>`).join('');
+        document.getElementById('selTemplate').innerHTML = selOpts;
+        document.getElementById('extTemplate').innerHTML = selOpts;
+        if (callback) callback();
+    });
+}
+
+// ============================================================
+// XPath 选择器：模板选中事件
+// ============================================================
+async function onTemplateSelect() {
+    const name = document.getElementById('selTemplate').value;
+    const section = document.getElementById('savedXpathsSection');
+    if (!name) { section.style.display = 'none'; return; }
+
+    try {
+        const resp = await fetch(`/api/templates/${encodeURIComponent(name)}`);
+        const data = await resp.json();
+        const xpaths = data.xpaths || [];
+        if (xpaths.length === 0) {
+            section.style.display = 'none';
+        } else {
+            section.style.display = '';
+            document.getElementById('savedXpathsList').innerHTML = xpaths.map((xp, i) => `
+                <div class="xpath-rule-item">
+                    <span class="idx">${i + 1}.</span>
+                    <span>${esc(xp)}</span>
+                </div>
+            `).join('');
+        }
+        // 自动填入上次使用的 URL
+        if (data.source_url) {
+            document.getElementById('selUrl').value = data.source_url;
+        }
+    } catch (e) {
+        showToast('加载模板详情失败', 'error');
+    }
+}
+
+// ============================================================
+// XPath 选择器：抓取网页
+// ============================================================
+async function fetchAndShowNodes() {
+    const templateName = document.getElementById('selTemplate').value;
+    const url = document.getElementById('selUrl').value.trim();
+    if (!templateName) { showToast('请先选择模板', 'error'); return; }
+    if (!url) { showToast('请输入 URL', 'error'); return; }
+
+    const nodeList = document.getElementById('nodeList');
+    nodeList.innerHTML = '<div class="loading"><div class="spinner"></div> 正在抓取...</div>';
+
+    try {
+        const resp = await fetch('/api/fetch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url })
+        });
+        let data;
+        try {
+            data = await resp.json();
+        } catch (parseErr) {
+            // 后端返回的不是 JSON（可能是 HTML 错误页面）
+            showToast('抓取失败：服务器返回了非预期内容，该网站可能有反爬保护', 'error');
+            nodeList.innerHTML = '';
+            return;
+        }
+        if (!resp.ok) { showToast(data.error || '抓取失败', 'error'); nodeList.innerHTML = ''; return; }
+
+        currentNodes = data.nodes || [];
+        document.getElementById('selTitle').textContent = data.title || '(无标题)';
+        document.getElementById('selNodeCount').textContent = currentNodes.length;
+        document.getElementById('selInfo').style.display = '';
+
+        // 显示抓取方式徽章
+        const badge = document.getElementById('renderModeBadge');
+        if (data.render_mode === 'js') {
+            badge.textContent = '⚡ JS渲染';
+            badge.style.display = 'inline';
+            badge.style.background = 'rgba(224,175,104,0.15)';
+            badge.style.color = '#e0af68';
+            badge.title = '使用 Edge 浏览器执行 JS 后渲染，支持动态网页';
+        } else if (data.render_mode === 'requests') {
+            badge.textContent = '🚀 直接请求';
+            badge.style.display = 'inline';
+            badge.style.background = 'rgba(158,206,106,0.12)';
+            badge.style.color = '#9ece6a';
+            badge.title = '使用 HTTP 请求直接获取，速度快';
+        } else {
+            badge.style.display = 'none';
+        }
+
+        // 更新选中计数
+        updateSelectedCount();
+
+        if (currentNodes.length === 0) {
+            nodeList.innerHTML = '<div class="empty-state"><div class="icon">🤷</div><p>没有提取到文本节点</p></div>';
+            return;
+        }
+
+        renderNodes('');
+        document.getElementById('nodeSearchInput').value = '';
+        showToast(`提取到 ${currentNodes.length} 个文本节点`, 'success');
+    } catch (e) {
+        showToast('抓取失败: ' + e.message, 'error');
+        nodeList.innerHTML = '';
+    }
+}
+
+function toggleNode(index, el) {
+    currentNodes[index].selected = !currentNodes[index].selected;
+    const chk = document.getElementById('chk_' + index);
+    chk.checked = currentNodes[index].selected;
+    el.classList.toggle('selected', currentNodes[index].selected);
+    updateSelectedCount();
+    updateGroupCheckbox(index);
+}
+
+function updateGroupCheckbox(index) {
+    // 找到该节点所在组的 checkbox，更新半选/全选状态
+    const node = currentNodes[index];
+    const parentXp = node.parent_xpath;
+    const groupChk = document.getElementById('gchk_' + hashCode(parentXp));
+    if (!groupChk) return;
+    // 统计该组内的选中状态
+    const groupIndices = currentNodes
+        .map((n, i) => ({sel: n.selected, idx: i}))
+        .filter(item => currentNodes[item.idx].parent_xpath === parentXp);
+    const allSel = groupIndices.length > 0 && groupIndices.every(item => item.sel);
+    const someSel = groupIndices.some(item => item.sel);
+    groupChk.checked = allSel;
+    groupChk.indeterminate = someSel && !allSel;
+}
+
+function hashCode(str) {
+    let hash = 0;
+    for (let i = 0; i < str.length; i++) {
+        hash = ((hash << 5) - hash) + str.charCodeAt(i);
+        hash |= 0;
+    }
+    return 'g' + Math.abs(hash);
+}
+
+function toggleGroup(parentXp) {
+    const h = hashCode(parentXp);
+    const groupChk = document.getElementById('gchk_' + h);
+    // 判断当前组是否全选
+    const groupNodes = currentNodes.filter(n => n.parent_xpath === parentXp);
+    const allSelected = groupNodes.length > 0 && groupNodes.every(n => n.selected);
+    const newState = !allSelected;
+
+    currentNodes.forEach((n, i) => {
+        if (n.parent_xpath === parentXp) {
+            n.selected = newState;
+            const chk = document.getElementById('chk_' + i);
+            if (chk) chk.checked = newState;
+            const item = chk ? chk.closest('.node-item') : null;
+            if (item) item.classList.toggle('selected', newState);
+        }
+    });
+    groupChk.checked = newState;
+    groupChk.indeterminate = false;
+    updateSelectedCount();
+}
+
+function toggleGroupExpand(h) {
+    const body = document.getElementById('gbody_' + h);
+    const arrow = document.getElementById('garrow_' + h);
+    body.classList.toggle('expanded');
+    arrow.classList.toggle('expanded');
+}
+
+function renderNodes(keyword) {
+    const nodeList = document.getElementById('nodeList');
+    if (!currentNodes.length) {
+        nodeList.innerHTML = '<div class="empty-state"><div class="icon">🎯</div><p>选择模板 → 输入 URL → 点击「抓取网页」</p></div>';
+        return;
+    }
+
+    let filteredIndices = currentNodes.map((_, i) => i);
+    if (keyword) {
+        const kw = keyword.toLowerCase();
+        filteredIndices = filteredIndices.filter(i => {
+            const node = currentNodes[i];
+            return node.text.toLowerCase().includes(kw)
+                || node.xpath.toLowerCase().includes(kw)
+                || node.tag.toLowerCase().includes(kw);
+        });
+    }
+
+    // 更新搜索结果计数
+    const countEl = document.getElementById('searchResultCount');
+    if (keyword) {
+        countEl.textContent = `${filteredIndices.length} / ${currentNodes.length}`;
+    } else {
+        countEl.textContent = '';
+    }
+
+    if (filteredIndices.length === 0) {
+        nodeList.innerHTML = '<div class="empty-state"><div class="icon">🔍</div><p>没有匹配的节点</p></div>';
+        return;
+    }
+
+    // 按 parent_xpath 分组
+    const groups = {};
+    filteredIndices.forEach(i => {
+        const pxp = currentNodes[i].parent_xpath;
+        if (!groups[pxp]) groups[pxp] = [];
+        groups[pxp].push(i);
+    });
+
+    // 对每个组，检查是否全选
+    const groupKeys = Object.keys(groups);
+
+    nodeList.innerHTML = groupKeys.map(parentXp => {
+        const indices = groups[parentXp];
+        const h = hashCode(parentXp);
+        const allSelected = indices.length > 0 && indices.every(i => currentNodes[i].selected);
+        const someSelected = indices.some(i => currentNodes[i].selected);
+
+        // 分组标签：取组内第一个节点的 group_label
+        const label = currentNodes[indices[0]].group_label || parentXp;
+
+        return `
+            <div class="node-group">
+                <div class="node-group-header" onclick="toggleGroupExpand('${h}')">
+                    <span class="arrow expanded" id="garrow_${h}">▶</span>
+                    <input type="checkbox" class="group-check" id="gchk_${h}"
+                        ${allSelected ? 'checked' : ''}
+                        onclick="event.stopPropagation(); toggleGroup('${esc(parentXp)}'); updateGroupCheckbox(${indices[0]})"
+                        title="全选/取消此组">
+                    <span class="group-label" title="${esc(parentXp)}">${esc(label)}</span>
+                    <span class="group-count">${indices.length} 个节点</span>
+                </div>
+                <div class="node-group-body expanded" id="gbody_${h}">
+                    ${indices.map(i => {
+                        const node = currentNodes[i];
+                        return `
+                            <div class="node-item ${node.selected ? 'selected' : ''}" onclick="toggleNode(${i}, this)">
+                                <input type="checkbox" id="chk_${i}" ${node.selected ? 'checked' : ''} onclick="event.stopPropagation(); toggleNode(${i}, this.closest('.node-item'))">
+                                <div class="content">
+                                    <div class="text-preview">${esc(node.text)}</div>
+                                    <span class="tag-badge">&lt;${esc(node.tag)}&gt;</span>
+                                    <span class="xpath-label">${esc(node.xpath)}</span>
+                                </div>
+                            </div>`;
+                    }).join('')}
+                </div>
+            </div>`;
+    }).join('');
+}
+
+function filterNodes() {
+    const keyword = document.getElementById('nodeSearchInput').value.trim();
+    renderNodes(keyword);
+}
+
+function toggleSelectAll() {
+    const allSelected = currentNodes.every(n => n.selected);
+    currentNodes.forEach((n, i) => n.selected = !allSelected);
+    // 更新所有 checkbox 和样式
+    currentNodes.forEach((n, i) => {
+        const chk = document.getElementById('chk_' + i);
+        if (chk) {
+            chk.checked = n.selected;
+            const item = chk.closest('.node-item');
+            if (item) item.classList.toggle('selected', n.selected);
+        }
+    });
+    // 更新所有组 checkbox
+    document.querySelectorAll('.group-check').forEach(gchk => {
+        gchk.checked = !allSelected;
+        gchk.indeterminate = false;
+    });
+    updateSelectedCount();
+}
+
+function updateSelectedCount() {
+    const count = currentNodes.filter(n => n.selected).length;
+    document.getElementById('selectedCount').textContent = `已选择 ${count} 个节点`;
+}
+
+// ============================================================
+// XPath 选择器：保存选中的 XPath 到模板
+// ============================================================
+async function saveSelectedXpaths() {
+    const templateName = document.getElementById('selTemplate').value;
+    const url = document.getElementById('selUrl').value.trim();
+    if (!templateName) { showToast('请先选择模板', 'error'); return; }
+
+    const selectedXpaths = currentNodes
+        .filter(n => n.selected)
+        .map(n => n.xpath);
+
+    if (selectedXpaths.length === 0) {
+        showToast('请至少选择一个节点', 'error');
+        return;
+    }
+
+    // 去重
+    const uniqueXpaths = [...new Set(selectedXpaths)];
+
+    try {
+        // 先调用合并 API
+        const mergeResp = await fetch('/api/merge-xpaths', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ xpaths: uniqueXpaths })
+        });
+        const mergeData = await mergeResp.json();
+        const mergedXpaths = mergeData.merged || uniqueXpaths;
+
+        // 保存合并后的 XPath
+        const resp = await fetch(`/api/templates/${encodeURIComponent(templateName)}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                xpaths: mergedXpaths,
+                source_url: url
+            })
+        });
+        const data = await resp.json();
+        if (!resp.ok) { showToast(data.error, 'error'); return; }
+
+        const saved = mergedXpaths.length;
+        const original = uniqueXpaths.length;
+        let msg = `已保存 ${saved} 条 XPath 规则到模板「${templateName}」`;
+        if (saved < original) {
+            msg += `（自动合并 ${original} → ${saved} 条）`;
+        }
+        showToast(msg, 'success');
+        onTemplateSelect();
+    } catch (e) {
+        showToast('保存失败: ' + e.message, 'error');
+    }
+}
+
+// ============================================================
+// 批量提取：模板选中事件
+// ============================================================
+async function onExtTemplateChange() {
+    const name = document.getElementById('extTemplate').value;
+    const preview = document.getElementById('extXpathsPreview');
+    if (!name) { preview.style.display = 'none'; return; }
+
+    try {
+        const resp = await fetch(`/api/templates/${encodeURIComponent(name)}`);
+        const data = await resp.json();
+        const xpaths = data.xpaths || [];
+        if (xpaths.length === 0) {
+            preview.style.display = 'none';
+            showToast('该模板还没有 XPath 规则，请先在「XPath 选择器」中配置', 'info');
+        } else {
+            preview.style.display = '';
+            document.getElementById('extXpathsList').innerHTML = xpaths.map((xp, i) => `
+                <div class="xpath-rule-item">
+                    <span class="idx">${i + 1}.</span>
+                    <span>${esc(xp)}</span>
+                </div>
+            `).join('');
+        }
+    } catch (e) {
+        showToast('加载模板失败', 'error');
+    }
+}
+
+// ============================================================
+// 批量提取：从文件导入 URL
+// 支持 .txt（每行一个URL）和 .docx（提取文本中的URL）
+// ============================================================
+async function importUrlsFromFile(input) {
+    const file = input.files[0];
+    if (!file) return;
+    const ext = file.name.split('.').pop().toLowerCase();
+
+    if (ext === 'txt') {
+        // txt：直接读取每行
+        const text = await file.text();
+        const urls = text.split(/[\r\n]+/).map(s => s.trim()).filter(s => /^https?:\/\//i.test(s));
+        appendUrls(urls);
+    } else if (ext === 'docx' || ext === 'doc') {
+        // docx：上传到后端解析
+        const formData = new FormData();
+        formData.append('file', file);
+        try {
+            const resp = await fetch('/api/import-urls', { method: 'POST', body: formData });
+            const data = await resp.json();
+            if (data.error) { showToast(data.error, 'error'); return; }
+            appendUrls(data.urls);
+        } catch (e) {
+            showToast('文件解析失败：' + e.message, 'error');
+        }
+    } else if (ext === 'csv' || ext === 'xlsx') {
+        // csv/xlsx：上传到后端解析
+        const formData = new FormData();
+        formData.append('file', file);
+        try {
+            const resp = await fetch('/api/import-urls', { method: 'POST', body: formData });
+            const data = await resp.json();
+            if (data.error) { showToast(data.error, 'error'); return; }
+            appendUrls(data.urls);
+        } catch (e) {
+            showToast('文件解析失败：' + e.message, 'error');
+        }
+    } else {
+        showToast('不支持的文件格式，请用 .txt / .docx / .csv / .xlsx', 'error');
+    }
+    input.value = '';
+}
+
+function appendUrls(urls) {
+    if (!urls || urls.length === 0) {
+        showToast('未找到有效 URL', 'error');
+        return;
+    }
+    const textarea = document.getElementById('extUrls');
+    const existing = textarea.value.trim();
+    const existingUrls = new Set(existing ? existing.split(/[\r\n]+/).map(s => s.trim()) : []);
+    const newUrls = urls.filter(u => !existingUrls.has(u));
+    if (newUrls.length === 0) {
+        showToast('所有 URL 已存在，无新增', 'error');
+        return;
+    }
+    textarea.value = (existing ? existing + '\n' : '') + newUrls.join('\n');
+    showToast(`已导入 ${newUrls.length} 个 URL`, 'success');
+}
+
+// ============================================================
+// 批量提取：执行
+// ============================================================
+async function runExtract() {
+    const templateName = document.getElementById('extTemplate').value;
+    const urlsText = document.getElementById('extUrls').value.trim();
+    if (!templateName) { showToast('请选择模板', 'error'); return; }
+    if (!urlsText) { showToast('请输入 URL', 'error'); return; }
+
+    const urls = urlsText.split('\n').map(u => u.trim()).filter(u => u);
+    const resultContent = document.getElementById('resultContent');
+    resultContent.innerHTML = '<div class="loading" style="padding:20px;"><div class="spinner"></div> 正在提取中...</div>';
+
+    try {
+        const resp = await fetch('/api/extract', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ template_name: templateName, urls })
+        });
+        let data;
+        try {
+            data = await resp.json();
+        } catch (parseErr) {
+            showToast('提取失败：服务器返回了非预期内容', 'error');
+            resultContent.innerHTML = '';
+            return;
+        }
+        if (!resp.ok) { showToast(data.error || '提取失败', 'error'); resultContent.innerHTML = ''; return; }
+
+        // 显示统计
+        document.getElementById('resultHeader').style.display = '';
+        document.getElementById('resultStats').innerHTML =
+            `模板: <strong>${esc(templateName)}</strong> | ` +
+            `成功: ${data.success_count}/${data.total_urls} | ` +
+            `提取文本: ${data.total_texts} 条` +
+            (data.error_count > 0 ? ` | 失败: ${data.error_count}` : '');
+
+        // 显示结果
+        if (data.results.length === 0) {
+            resultContent.innerHTML = '<div class="empty-state"><div class="icon">📭</div><p>没有提取到任何文本</p></div>';
+        } else {
+            resultContent.innerHTML = data.results.map(r => `
+                <div class="result-url-block">
+                    <div class="result-url-header">
+                        <span>📄</span>
+                        <span class="url-text">${esc(r.url)}</span>
+                        <span class="count">${r.text_count} 条文本</span>
+                    </div>
+                    ${r.texts.map(t => `
+                        <div class="result-text-item">
+                            <div class="xpath-ref">${esc(t.xpath)}</div>
+                            <div>${esc(t.text).replace(/\n/g, '<br>')}</div>
+                        </div>
+                    `).join('')}
+                </div>
+            `).join('');
+        }
+
+        // 显示错误
+        if (data.errors && data.errors.length > 0) {
+            resultContent.innerHTML += data.errors.map(e => `
+                <div class="result-url-block" style="border-color:var(--red);">
+                    <div class="result-url-header">
+                        <span>❌</span>
+                        <span class="url-text" style="color:var(--red);">${esc(e.url)}</span>
+                    </div>
+                    <div style="padding:12px 16px;color:var(--red);font-size:13px;">${esc(e.error)}</div>
+                </div>
+            `).join('');
+        }
+
+        // 下载按钮
+        if (data.output_file) {
+            lastOutputFile = data.output_file;
+            document.getElementById('btnDownload').style.display = '';
+        }
+
+        showToast(`提取完成！共 ${data.total_texts} 条文本`, 'success');
+    } catch (e) {
+        showToast('提取失败: ' + e.message, 'error');
+        resultContent.innerHTML = '';
+    }
+}
+
+function downloadResult() {
+    if (lastOutputFile) {
+        window.open('/api/download/' + encodeURIComponent(lastOutputFile));
+    }
+}
+
+// ============================================================
+// 工具函数
+// ============================================================
+function esc(str) {
+    if (!str) return '';
+    const div = document.createElement('div');
+    div.textContent = str;
+    return div.innerHTML;
+}
+
+// ============================================================
+// 初始化
+// ============================================================
+loadTemplates();
+
+// ============================================================
+// 全局拖拽上传：识别文件类型并导入
+// ============================================================
+
+let _isDraggingFile = false;
+
+document.addEventListener('dragenter', function(e) {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    _isDraggingFile = true;
+    document.getElementById('globalDragOverlay').style.display = 'flex';
+});
+
+document.addEventListener('dragleave', function(e) {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    // 只有离开窗口顶层时才隐藏
+    if (e.clientX === 0 && e.clientY === 0) {
+        _isDraggingFile = false;
+        document.getElementById('globalDragOverlay').style.display = 'none';
+    }
+});
+
+document.addEventListener('dragover', function(e) {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+});
+
+document.addEventListener('drop', function(e) {
+    if (!e.dataTransfer.types.includes('Files')) return;
+    e.preventDefault();
+    _isDraggingFile = false;
+    document.getElementById('globalDragOverlay').style.display = 'none';
+
+    const files = Array.from(e.dataTransfer.files);
+    if (files.length === 0) return;
+
+    const file = files[0];  // 只处理第一个文件
+
+    // 收集所有文件
+    handleDroppedFiles(files);
+});
+
+function handleDroppedFiles(files) {
+    // 判断当前在哪个页面
+    const selectorPage = document.getElementById('page-selector');
+    const extractPage = document.getElementById('page-extract');
+    const isOnSelector = selectorPage && selectorPage.classList.contains('active');
+    const isOnExtract = extractPage && extractPage.classList.contains('active');
+
+    // 两个页面都支持：从文件导入 URL
+    if (isOnSelector || isOnExtract) {
+        // 模拟 file input change，调用已有的 importUrlsFromFile
+        // 创建一个虚拟的 input 元素
+        const virtualInput = document.createElement('input');
+        virtualInput.type = 'file';
+        virtualInput.accept = '.txt,.docx,.doc,.csv,.xlsx';
+        virtualInput.files = e_DataTransfer_to_FileList(files);
+        virtualInput.onchange = function() {
+            if (this.files.length > 0) {
+                importUrlsFromFile(this);
+            }
+        };
+        // 触发 onchange
+        const event = new Event('change', { bubbles: true });
+        Object.defineProperty(event, 'target', { value: virtualInput });
+        virtualInput.dispatchEvent(event);
+    } else {
+        // 其他页面也允许：只要是支持的格式就处理
+        const virtualInput = document.createElement('input');
+        virtualInput.type = 'file';
+        virtualInput.accept = '.txt,.docx,.doc,.csv,.xlsx';
+        virtualInput.files = e_DataTransfer_to_FileList(files);
+        virtualInput.onchange = function() {
+            if (this.files.length > 0) {
+                importUrlsFromFile(this);
+            }
+        };
+        const event = new Event('change', { bubbles: true });
+        Object.defineProperty(event, 'target', { value: virtualInput });
+        virtualInput.dispatchEvent(event);
+    }
+}
+
+// 将 File[] 转换为 FileList（FileList 是只读的，需通过 DataTransfer 构造）
+function e_DataTransfer_to_FileList(files) {
+    const dt = new DataTransfer();
+    files.forEach(f => dt.items.add(f));
+    return dt.files;
+}
+
+</script>
+
+</body>
+</html>

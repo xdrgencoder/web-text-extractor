@@ -1,0 +1,12 @@
+{
+  "name": "NPR",
+  "created": "2026-04-13 23:37:08",
+  "updated": "2026-04-13 23:38:02",
+  "source_url": "https://www.npr.org/2026/04/10/nx-s1-5780605/china-xi-taiwan-opposition",
+  "xpaths": [
+    "/html/head/title",
+    "/html/body/main/div[2]/section/article/div[3]/p"
+  ],
+  "sample_urls": [],
+  "folder": "英语新闻网站"
+}

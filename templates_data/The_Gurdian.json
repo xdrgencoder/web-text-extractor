@@ -1,0 +1,12 @@
+{
+  "name": "The Gurdian",
+  "created": "2026-04-13 23:39:30",
+  "updated": "2026-04-13 23:40:14",
+  "source_url": "https://theguardian.com.au/farming-and-environment/2023/09/24/think-again-on-china-wine-help/",
+  "xpaths": [
+    "/html/head/title",
+    "/html/body/div[1]/main/div/div[1]/div/div[4]/p"
+  ],
+  "sample_urls": [],
+  "folder": "英语新闻网站"
+}

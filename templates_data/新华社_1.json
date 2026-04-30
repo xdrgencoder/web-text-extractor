@@ -1,0 +1,14 @@
+{
+  "name": "新华社（1）",
+  "created": "2026-04-11 19:55:47",
+  "updated": "2026-04-13 22:14:51",
+  "source_url": "https://www.news.cn/world/20260410/f32ed28a1d6042ff975f3a7f77defa3a/c.html",
+  "xpaths": [
+    "/html/body/title",
+    "/html/body/div[8]/div/div[1]/span/p[1]",
+    "/html/body/div[8]/div/div[1]/span/p[2]",
+    "/html/body/div[8]/div/div[1]/span/p[3]"
+  ],
+  "sample_urls": [],
+  "folder": "中文新闻网站"
+}

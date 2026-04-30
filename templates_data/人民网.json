@@ -1,0 +1,12 @@
+{
+  "name": "人民网",
+  "created": "2026-04-11 22:22:43",
+  "updated": "2026-04-13 22:14:30",
+  "source_url": "http://politics.people.com.cn/n1/2026/0412/c461177-40699495.html",
+  "xpaths": [
+    "/html/head/title",
+    "/html/body/div[1]/div[8]/div[1]/div[4]/div[2]/p"
+  ],
+  "sample_urls": [],
+  "folder": "中文新闻网站"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "新华社",
+  "created": "2026-04-11 19:53:38",
+  "updated": "2026-04-13 22:14:27",
+  "source_url": "https://www.news.cn/politics/leaders/20260411/43a7af59b3434b8baca318bc04ac2a19/c.html",
+  "xpaths": [
+    "/html/body/title",
+    "/html/body/div[8]/div/div[1]/span/p"
+  ],
+  "sample_urls": [],
+  "folder": "中文新闻网站"
+}

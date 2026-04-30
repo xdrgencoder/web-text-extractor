@@ -1,0 +1,12 @@
+{
+  "name": "chinadaily",
+  "created": "2026-04-11 18:59:25",
+  "updated": "2026-04-13 21:52:11",
+  "source_url": "https://www.chinadaily.com.cn/a/202604/10/WS69d84d1da310d6866eb42a06.html",
+  "xpaths": [
+    "/html/head/title",
+    "/html/body/div[10]/div[1]/div[5]/p"
+  ],
+  "sample_urls": [],
+  "folder": "英语新闻网站"
+}

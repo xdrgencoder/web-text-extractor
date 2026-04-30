@@ -1,0 +1,13 @@
+{
+  "name": "AP",
+  "created": "2026-04-11 19:28:20",
+  "updated": "2026-04-13 21:52:16",
+  "source_url": "https://apnews.com/article/ap-top-25-michigan-uconn-614eb1b6c01ff2bfcb25f85c10abb234",
+  "xpaths": [
+    "/html/head/title",
+    "/html/body/div[7]/div[2]/main/bsp-story-page/div/div[3]/p",
+    "/html/body/div[7]/div[2]/main/bsp-story-page/div/div[3]/h2"
+  ],
+  "sample_urls": [],
+  "folder": "英语新闻网站"
+}

@@ -1,0 +1,12 @@
+{
+  "name": "新浪网",
+  "created": "2026-04-13 22:51:55",
+  "updated": "2026-04-13 23:11:02",
+  "source_url": "https://news.sina.com.cn/zx/gj/2026-04-13/doc-inhukefa4786404.shtml",
+  "xpaths": [
+    "/html/head/title",
+    "/html/body/div[2]/div[4]/div[1]/div[2]/p"
+  ],
+  "sample_urls": [],
+  "folder": "中文新闻网站"
+}
